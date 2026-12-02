@@ -384,9 +384,48 @@ details.grp { border-top: 1px solid var(--line); padding-top: 10px; }
 <div class="toast" id="toast" hidden></div>
 
 <script>
-/* Static (GitHub Pages) runtime for the IMPACT Trainer Hub: reads data/hub-data.json, read-only. Plain code, no AI. */
+/* Static (GitHub Pages) runtime for the IMPACT Trainer Hub: reads data/hub-data.enc (passcode-protected), read-only. Plain code, no AI. */
 (function () {
-  var dataP = fetch("data/hub-data.json", { cache: "no-cache" }).then(function (r) { return r.json(); });
+  var dataP = new Promise(function (resolve) {
+    var KEY = "impactHubPass";
+    function b(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+    function unlock(pass) {
+      return fetch("data/hub-data.enc", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (E) {
+        return crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]).then(function (km) {
+          return crypto.subtle.deriveKey({ name: "PBKDF2", salt: b(E.salt), iterations: E.iter, hash: "SHA-256" }, km, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+        }).then(function (k) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: b(E.iv) }, k, b(E.ct)); })
+          .then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); });
+      });
+    }
+    function store(get, val) { try { return get ? localStorage.getItem(KEY) : (val == null ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, val)); } catch (e) { return null; } }
+    function gate() {
+      var g = document.createElement("div"); g.id = "hub-gate";
+      g.innerHTML = '<style>#hub-gate{position:fixed;inset:0;z-index:2147483647;background:#0f0f11;display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,-apple-system,sans-serif;color:#f4f4f5}'
+        + '#hub-gate form{width:min(360px,88vw);text-align:center}#hub-gate img{width:120px;height:120px;margin-bottom:18px}'
+        + '#hub-gate h1{font-size:24px;margin:0 0 6px;font-weight:700}#hub-gate p{margin:0 0 22px;color:#a1a1aa;font-size:15px}'
+        + '#hub-gate input[type=password]{width:100%;box-sizing:border-box;padding:14px 16px;border-radius:12px;border:1px solid #3f3f46;background:#18181b;color:#fff;font-size:17px;outline:none}'
+        + '#hub-gate input[type=password]:focus{border-color:#d6233c}#hub-gate button{margin-top:12px;width:100%;padding:14px;border:0;border-radius:12px;background:#d6233c;color:#fff;font-size:16px;font-weight:600;cursor:pointer}'
+        + '#hub-gate button:disabled{opacity:.6}#hub-gate label{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:14px;color:#a1a1aa;font-size:14px}'
+        + '#hub-gate .err{color:#f87171;min-height:20px;margin-top:12px;font-size:14px}</style>'
+        + '<form autocomplete="off"><img src="img/impact-logo.png" alt=""><h1>IMPACT Trainer Hub</h1><p>Enter the trainer passcode</p>'
+        + '<input type="password" aria-label="Passcode" autofocus><button type="submit">Open</button>'
+        + '<label><input type="checkbox" checked> Remember on this device</label><div class="err" role="alert"></div></form>';
+      document.body.appendChild(g);
+      var f = g.querySelector("form"), inp = g.querySelector("input[type=password]"), btn = g.querySelector("button"), rem = g.querySelector("input[type=checkbox]"), err = g.querySelector(".err");
+      inp.focus();
+      f.onsubmit = function (ev) {
+        ev.preventDefault(); var p = inp.value; if (!p) return;
+        btn.disabled = true; btn.textContent = "Opening…"; err.textContent = "";
+        unlock(p).then(function (D) { if (rem.checked) store(false, p); g.remove(); resolve(D); },
+          function () { btn.disabled = false; btn.textContent = "Open"; err.textContent = "That passcode isn't right. Try again."; inp.select(); });
+      };
+    }
+    function start() {
+      var saved = store(true);
+      if (saved) unlock(saved).then(resolve, function () { store(false, null); gate(); }); else gate();
+    }
+    if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+  });
   window.HUB_BLOB = {"ca16e3f190988a8359ab897cf73b2c39": "videos/bird-dog.mp4", "fbed853979a37bcd4ef642f63b00f7ee": "videos/chest-press.mp4", "89cbde817b2f5db4100dfaed775613ae": "videos/crunch-twist.mp4", "4f43bd3d14d9be2166944271ec7715fa": "videos/cycling.mp4", "8bb66a26f915173a44d080556898c13b": "videos/db-bicep-curl.mp4", "1a9d53aa257e702318a6ea8e680e1045": "videos/db-cable-tricep-extension.mp4", "c53d20c09ebc516bb100315fb9818188": "videos/depth-jumps.mp4", "5fe0c7da8c3d1b38b5d44ef38bfef064": "videos/lat-pulldown.mp4", "c5495b79a5e116d0b40e71e6c32993ac": "videos/leg-curl.mp4", "6eb7835830cd454d7fc3dd2257107ac6": "videos/leg-curl-day-3.mp4", "f36e0d5990b7dd6c01406c3c9fd102ad": "videos/leg-extension.mp4", "e6c11ee4dbccf3d04dc9f1d9607bc8dd": "videos/leg-extension-day-3.mp4", "f8cc47d96d8f9db580e2c5fd3e1b1ef6": "videos/leg-press.mp4", "c43e9cb2a2018793ccc992b761a0f5ca": "videos/plank.mp4", "3867d227859c3ad707bfcc3d9dc4cbd2": "videos/pogo-tuck-jumps.mp4", "2d59f165caf7b9f97dbd8ae49d2feff3": "videos/seated-jumps.mp4", "9e63bca924680f98a99d10d93602ab01": "videos/seated-row.mp4", "40441bbfc0e1be80a383631e103fb0c5": "videos/shoulder-press.mp4", "0ca76687553121f84bf09fdf864a5e51": "videos/split-jumps.mp4", "19332553406cdcb19b63c724ac9b6a4a": "videos/squat.mp4", "171fafb65c81f120ebaa6c9b7652bfb4": "videos/walk-jog.mp4"};
   function snapC(o) { return { docs: Object.keys(o || {}).map(function (id) { return { id: id, data: function () { var x = Object.assign({}, o[id]); delete x.id; return x; } }; }) }; }
   function pick(D, c, id) { return c === "site" ? (D.site || {})[id] : (D[c] || {})[id]; }
